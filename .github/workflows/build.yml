@@ -1,0 +1,49 @@
+name: Build APK
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Find project root
+        run: |
+          if [ -f project.zip ]; then
+            mkdir -p proj
+            unzip -o project.zip -d proj
+            S=$(find proj -name 'settings.gradle' -o -name 'settings.gradle.kts' | head -n1)
+            if [ -z "$S" ]; then echo "No settings.gradle found in zip"; exit 1; fi
+            echo "DIR=$(dirname "$S")" >> "$GITHUB_ENV"
+          else
+            echo "DIR=." >> "$GITHUB_ENV"
+          fi
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: android-actions/setup-android@v3
+
+      - uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: 8.5
+
+      - name: Build debug APK
+        run: |
+          cd "$DIR"
+          if [ -f gradlew ]; then
+            chmod +x gradlew
+            ./gradlew assembleDebug --no-daemon --stacktrace
+          else
+            gradle assembleDebug --no-daemon --stacktrace
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PreciseVolume-apk
+          path: ${{ env.DIR }}/app/build/outputs/apk/debug/*.apk
